@@ -41,26 +41,45 @@ def _siapkan_gaya() -> None:
     })
 
 
+def _evaluasi_kurva(xs: list, tipe: str, params: tuple) -> list:
+    """Mengevaluasi kurva keanggotaan langsung memakai fungsi publik dari main.py."""
+    if tipe == "trapesium":
+        return [fuzzy.trapesium(x, *params) for x in xs]
+    if tipe == "segitiga":
+        return [fuzzy.segitiga(x, *params) for x in xs]
+    raise ValueError(f"Tipe kurva tidak dikenal: {tipe}")
+
+
+def _format_label_mf(nama: str, tipe: str, params: tuple, pakai_ribuan: bool = False) -> str:
+    """Membentuk label legenda otomatis dari parameter di main.py."""
+    nama_tipe = "Trapesium" if tipe == "trapesium" else "Segitiga"
+    if pakai_ribuan:
+        angka = ", ".join(f"{int(p):,}".replace(",", ".") for p in params)
+    else:
+        angka = ", ".join(f"{int(p)}" if float(p).is_integer() else f"{p:g}" for p in params)
+    return f"{nama} — {nama_tipe} ({angka})"
+
+
 def plot_mf_kerusakan(output_dir: Path) -> Path:
     xs = [i * 0.5 for i in range(201)]  # 0.0 .. 100.0
-    y_ringan = [fuzzy.trapesium(x, 0, 0, 15, 45) for x in xs]
-    y_sedang = [fuzzy.segitiga(x, 20, 50, 85) for x in xs]
-    y_parah = [fuzzy.trapesium(x, 55, 90, 100, 100) for x in xs]
+    warna_label = {
+        "Ringan": WARNA_PALET["hijau"],
+        "Sedang": WARNA_PALET["oranye"],
+        "Parah": WARNA_PALET["merah"],
+    }
 
     fig, ax = plt.subplots(figsize=(8.2, 4.3))
-    ax.plot(xs, y_ringan, label="Ringan — Trapesium (0, 0, 15, 45)", color=WARNA_PALET["hijau"], lw=2.4)
-    ax.fill_between(xs, y_ringan, alpha=0.10, color=WARNA_PALET["hijau"])
+    for label, (tipe, params) in fuzzy.BATAS_KERUSAKAN.items():
+        ys = _evaluasi_kurva(xs, tipe, params)
+        col = warna_label[label]
+        ax.plot(xs, ys, label=_format_label_mf(label, tipe, params), color=col, lw=2.4)
+        ax.fill_between(xs, ys, alpha=0.10, color=col)
 
-    ax.plot(xs, y_sedang, label="Sedang — Segitiga (20, 50, 85)", color=WARNA_PALET["oranye"], lw=2.4)
-    ax.fill_between(xs, y_sedang, alpha=0.10, color=WARNA_PALET["oranye"])
-
-    ax.plot(xs, y_parah, label="Parah — Trapesium (55, 90, 100, 100)", color=WARNA_PALET["merah"], lw=2.4)
-    ax.fill_between(xs, y_parah, alpha=0.10, color=WARNA_PALET["merah"])
-
-    # Penanda contoh J04 (kerusakan = 77%)
+    # Penanda contoh J04 (kerusakan = 77%) dihitung langsung lewat fuzzification()
     x_j04 = 77.0
-    mu_sed = fuzzy.segitiga(x_j04, 20, 50, 85)
-    mu_par = fuzzy.trapesium(x_j04, 55, 90, 100, 100)
+    deg_ker_j04, _ = fuzzy.fuzzification(x_j04, 0.0)
+    mu_sed = deg_ker_j04["Sedang"]
+    mu_par = deg_ker_j04["Parah"]
     ax.axvline(x_j04, color=WARNA_PALET["biru_tua"], linestyle=":", lw=1.4, alpha=0.8)
     ax.scatter([x_j04, x_j04], [mu_sed, mu_par], color=WARNA_PALET["biru_tua"], zorder=5, s=42)
     ax.annotate(
@@ -99,19 +118,24 @@ def plot_mf_kerusakan(output_dir: Path) -> Path:
 
 def plot_mf_volume(output_dir: Path) -> Path:
     xs = [i * 100.0 for i in range(301)]  # 0 .. 30.000
-    y_sepi = [fuzzy.trapesium(x, 0, 0, 2000, 6000) for x in xs]
-    y_sedang = [fuzzy.segitiga(x, 2500, 7500, 18000) for x in xs]
-    y_padat = [fuzzy.trapesium(x, 5000, 20000, 30000, 30000) for x in xs]
+    warna_label = {
+        "Sepi": WARNA_PALET["hijau"],
+        "Sedang": WARNA_PALET["oranye"],
+        "Padat": WARNA_PALET["merah"],
+    }
 
     fig, ax = plt.subplots(figsize=(8.2, 4.3))
-    ax.plot(xs, y_sepi, label="Sepi — Trapesium (0, 0, 2.000, 6.000)", color=WARNA_PALET["hijau"], lw=2.4)
-    ax.fill_between(xs, y_sepi, alpha=0.10, color=WARNA_PALET["hijau"])
-
-    ax.plot(xs, y_sedang, label="Sedang — Segitiga (2.500, 7.500, 18.000)", color=WARNA_PALET["oranye"], lw=2.4)
-    ax.fill_between(xs, y_sedang, alpha=0.10, color=WARNA_PALET["oranye"])
-
-    ax.plot(xs, y_padat, label="Padat — Trapesium (5.000, 20.000, 30.000, 30.000)", color=WARNA_PALET["merah"], lw=2.4)
-    ax.fill_between(xs, y_padat, alpha=0.10, color=WARNA_PALET["merah"])
+    for label, (tipe, params) in fuzzy.BATAS_VOLUME.items():
+        ys = _evaluasi_kurva(xs, tipe, params)
+        col = warna_label[label]
+        ax.plot(
+            xs,
+            ys,
+            label=_format_label_mf(label, tipe, params, pakai_ribuan=True),
+            color=col,
+            lw=2.4,
+        )
+        ax.fill_between(xs, ys, alpha=0.10, color=col)
 
     ax.set_title("Fungsi Keanggotaan Input: Volume Lalu Lintas (kendaraan/hari)", fontsize=12, fontweight="bold", pad=12)
     ax.set_xlabel("Volume Lalu Lintas (kendaraan/hari)", fontsize=10.5)

@@ -148,7 +148,7 @@ def baca_data(filepath: str) -> List[Dict[str, object]]:
         if row is None or all(cell is None or str(cell).strip() == "" for cell in row[:3]):
             continue
 
-        road_id = str(row[0]).strip()
+        road_id = "" if row[0] is None else str(row[0]).strip()
         if not road_id:
             raise ValueError(f"ID kosong pada baris {idx}.")
 
@@ -160,9 +160,13 @@ def baca_data(filepath: str) -> List[Dict[str, object]]:
                 f"Nilai numerik tidak valid pada baris {idx} (ID={road_id}): {row[:3]}"
             ) from exc
 
-        if kerusakan < 0 or volume < 0:
+        if kerusakan < 0 or kerusakan > 100:
             raise ValueError(
-                f"Nilai negatif tidak diperbolehkan pada baris {idx} (ID={road_id})."
+                f"Tingkat kerusakan harus di rentang 0-100% pada baris {idx} (ID={road_id})."
+            )
+        if volume < 0:
+            raise ValueError(
+                f"Volume lalu lintas tidak boleh negatif pada baris {idx} (ID={road_id})."
             )
 
         data.append({
